@@ -15,10 +15,22 @@
     </div>
   }
 
-  <a matButton class="docs-button" routerLink="/" aria-label="Angular Material">
+  <a
+    matButton
+    class="docs-button docs-navbar-hide-small"
+    routerLink="/"
+    aria-label="Angular Material Extensions"
+  >
     <app-logo matButtonIcon />
-
     <span>Material Extensions</span>
+  </a>
+  <a
+    matIconButton
+    class="docs-button docs-navbar-show-small"
+    routerLink="/"
+    aria-label="Angular Material Extensions"
+  >
+    <app-logo matButtonIcon />
   </a>
 
   <a
@@ -30,7 +42,7 @@
     Components
   </a>
   <a matButton [matMenuTriggerFor]="menu" class="docs-navbar-hide-small docs-button">
-    Acrodata Components
+    Acrodata Libs
   </a>
   <mat-menu #menu="matMenu">
     <a mat-menu-item href="https://github.com/acrodata/gui" target="_blank">GUI</a>
@@ -56,7 +68,17 @@
 
   <div class="flex-spacer"></div>
 
-  <button matButton>{{ version$ | async }}</button>
+  <a
+    matButton="elevated"
+    matTooltip="A flexible and easier visualization platform for big data"
+    href="https://acrodata.cloud/"
+    target="_blank"
+  >
+    👋 Meet Acrodata
+    <mat-icon iconPositionEnd>call_made</mat-icon>
+  </a>
+
+  <button class="docs-navbar-hide-small" matButton>{{ version$ | async }}</button>
 
   <button matIconButton matTooltip="Toggle the theme" (click)="toggleTheme()">
     <mat-icon>{{ dark ? 'brightness_3' : 'wb_sunny' }}</mat-icon>
@@ -84,7 +106,7 @@
 </nav>
 <nav class="docs-navbar docs-navbar-show-small" aria-label="Section Nav Bar">
   <a matButton class="docs-navbar-link" routerLink="components">Components</a>
-  <a matButton class="docs-navbar-link" [matMenuTriggerFor]="menu">Acrodata Components</a>
+  <a matButton class="docs-navbar-link" [matMenuTriggerFor]="menu">Acrodata Libs</a>
   <a matButton class="docs-navbar-link" href="https://github.com/ng-dnd/ng-dnd" target="_blank">
     NG DnD
   </a>
