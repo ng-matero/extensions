@@ -14,17 +14,13 @@ $text-line-height: var(
 .ng-select {
   --ns-indicator-icon-size: 16px;
 
-  .mat-mdc-form-field & {
-    padding: $filled-padding-top 16px $filled-padding-bottom;
-    margin: calc($filled-padding-top * -1) -16px calc($filled-padding-bottom * -1);
-  }
+  padding: $filled-padding-top 16px $filled-padding-bottom;
+  margin: calc($filled-padding-top * -1) -16px calc($filled-padding-bottom * -1);
 
   .mdc-text-field--outlined &,
   .mdc-text-field--no-label & {
-    padding-top: $vertical-padding;
-    padding-bottom: $vertical-padding;
-    margin-top: calc($vertical-padding * -1);
-    margin-bottom: calc($vertical-padding * -1);
+    padding-block: $vertical-padding;
+    margin-block: calc($vertical-padding * -1);
   }
 }
 
