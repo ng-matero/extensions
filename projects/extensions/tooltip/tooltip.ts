@@ -7,6 +7,7 @@ import {
   NumberInput,
 } from '@angular/cdk/coercion';
 import { ESCAPE, hasModifierKey } from '@angular/cdk/keycodes';
+import { MediaMatcher } from '@angular/cdk/layout';
 import {
   ConnectedPosition,
   ConnectionPositionPair,
@@ -22,13 +23,12 @@ import {
   ScrollStrategy,
   VerticalConnectionPos,
 } from '@angular/cdk/overlay';
-import { normalizePassiveListenerOptions, Platform } from '@angular/cdk/platform';
+import { Platform } from '@angular/cdk/platform';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   AfterViewInit,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   Directive,
@@ -40,6 +40,7 @@ import {
   Input,
   NgZone,
   OnDestroy,
+  Renderer2,
   TemplateRef,
   ViewChild,
   ViewContainerRef,
@@ -133,6 +134,29 @@ export interface MtxTooltipDefaultOptions {
    * `tooltipClass` is defined directly on the tooltip element, as it will override the default.
    */
   tooltipClass?: string | string[];
+
+  /**
+   * By default the tooltip attempts to detect whether the user's device is able to hover by
+   * consulting the `Platform` provider that was created a long time ago and is based on
+   * data points that may not be entirely accurate anymore (e.g. user agent string and
+   * Android/iOS-specific APIs), however changing them will break existing users. You can use this
+   * config property to opt into a more modern detection mechanism.
+   *
+   * The supported values include:
+   *
+   * - `false` - Default value. Detection is based on the `Platform` provider.
+   * - `true` - The tooltip will use the `any-hover` media query for more accurate detection.
+   * Note that this may break existing unit tests running in a headless browser.
+   * - `'hybrid'` - Enables hybrid mode for devices that support both mouse and touch input. Both
+   * mouse and touch events are bound, and synthetic mouse events originating from touch
+   * interactions are ignored via `sourceCapabilities.firesTouchEvents`.
+   * - `() => boolean | 'hybrid'` - If the automatic detection doesn't work properly in your case
+   * (e.g. the `any-hover` media query isn't supported) and you're able to detect more accurately,
+   * you can pass in a function that will be used for detection instead. It should return `true` if
+   * the device **has the ability to hover**, `false` if it cannot, or `'hybrid'` if it supports
+   * both mouse and touch input.
+   */
+  detectHoverCapability?: boolean | 'hybrid' | (() => boolean | 'hybrid');
 }
 
 /**
@@ -145,7 +169,7 @@ export const TOOLTIP_PANEL_CLASS = 'mtx-mdc-tooltip-panel';
 const PANEL_CLASS = 'tooltip-panel';
 
 /** Options used to bind passive event listeners. */
-const passiveListenerOptions = normalizePassiveListenerOptions({ passive: true });
+const passiveListenerOptions = { passive: true };
 
 // These constants were taken from MDC's `numbers` object. We can't import them from MDC,
 // because they have some top-level references to `window` which break during SSR.
@@ -177,6 +201,9 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
   protected _dir = inject(Directionality);
   private _injector = inject(Injector);
   private _viewContainerRef = inject(ViewContainerRef);
+  private _mediaMatcher = inject(MediaMatcher);
+  private _document = inject(DOCUMENT);
+  private _renderer = inject(Renderer2);
   private _animationsDisabled = _animationsDisabled();
   private _defaultOptions = inject<MtxTooltipDefaultOptions>(MTX_TOOLTIP_DEFAULT_OPTIONS, {
     optional: true,
@@ -190,7 +217,7 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
   private _position: TooltipPosition = 'below';
   private _positionAtOrigin: boolean = false;
   private _disabled: boolean = false;
-  private _tooltipClass!: string | string[] | Set<string> | { [key: string]: any };
+  private _tooltipClass!: string | string[] | Set<string> | { [key: string]: unknown };
   private _viewInitialized = false;
   private _pointerExitEventsInitialized = false;
   private readonly _tooltipComponent = TooltipComponent;
@@ -345,7 +372,7 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
     return this._tooltipClass;
   }
 
-  set tooltipClass(value: string | string[] | Set<string> | { [key: string]: any }) {
+  set tooltipClass(value: string | string[] | Set<string> | { [key: string]: unknown }) {
     this._tooltipClass = value;
     if (this._tooltipInstance) {
       this._setTooltipClass(this._tooltipClass);
@@ -353,11 +380,13 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
   }
 
   /** Manually-bound passive event listeners. */
-  private readonly _passiveListeners: (readonly [string, EventListenerOrEventListenerObject])[] =
-    [];
+  private readonly _eventCleanups: (() => void)[] = [];
 
   /** Timer started at the last `touchstart` event. */
   private _touchstartTimeout: null | ReturnType<typeof setTimeout> = null;
+
+  /** Whether the currently-open tooltip was opened via a touch event. */
+  private _isOpenedByTouch = false;
 
   /** Emits when the component is destroyed. */
   private readonly _destroyed = new Subject<void>();
@@ -426,15 +455,10 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
       this._tooltipInstance = null;
     }
 
-    // Clean up the event listeners set in the constructor
-    this._passiveListeners.forEach(([event, listener]) => {
-      nativeElement.removeEventListener(event, listener, passiveListenerOptions);
-    });
-    this._passiveListeners.length = 0;
-
+    this._eventCleanups.forEach(cleanup => cleanup());
+    this._eventCleanups.length = 0;
     this._destroyed.next();
     this._destroyed.complete();
-
     this._isDestroyed = true;
 
     this._ariaDescriber.removeDescription(nativeElement, this.message.toString(), 'tooltip');
@@ -537,7 +561,7 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
       panelClass: this._overlayPanelClass ? [...this._overlayPanelClass, panelClass] : panelClass,
       scrollStrategy: this._injector.get(MTX_TOOLTIP_SCROLL_STRATEGY)(),
       disableAnimations: this._animationsDisabled,
-      usePopover: true,
+      eventPredicate: this._overlayEventPredicate,
     });
 
     this._updatePosition(this._overlayRef);
@@ -556,11 +580,10 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
       .keydownEvents()
       .pipe(takeUntil(this._destroyed))
       .subscribe(event => {
-        if (this._isTooltipVisible() && event.keyCode === ESCAPE && !hasModifierKey(event)) {
-          event.preventDefault();
-          event.stopPropagation();
-          this._ngZone.run(() => this.hide(0));
-        }
+        // Note: we don't check the `keyCode` since it's covered by the `eventPredicate` above.
+        event.preventDefault();
+        event.stopPropagation();
+        this._ngZone.run(() => this.hide(0));
       });
 
     if (this._defaultOptions?.disableTooltipInteractivity) {
@@ -586,6 +609,7 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
     }
 
     this._tooltipInstance = null;
+    this._isOpenedByTouch = false;
   }
 
   /** Updates the position of the current tooltip. */
@@ -780,118 +804,135 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
   /** Binds the pointer events to the tooltip trigger. */
   private _setupPointerEnterEventsIfNeeded() {
     // Optimization: Defer hooking up events if there's no message or the tooltip is disabled.
-    if (
-      this._disabled ||
-      !this.message ||
-      !this._viewInitialized ||
-      this._passiveListeners.length
-    ) {
+    if (this._disabled || !this.message || !this._viewInitialized || this._eventCleanups.length) {
       return;
     }
 
+    const mode = this._getPointerMode();
+
     // The mouse events shouldn't be bound on mobile devices, because they can prevent the
     // first tap from firing its click event or can cause the tooltip to open for clicks.
-    if (this._platformSupportsMouseEvents()) {
-      this._passiveListeners.push([
-        'mouseenter',
-        event => {
-          this._setupPointerExitEventsIfNeeded();
-          let point = undefined;
-          if ((event as MouseEvent).x !== undefined && (event as MouseEvent).y !== undefined) {
-            point = event as MouseEvent;
-          }
-          this.show(undefined, point);
-        },
-      ]);
-    } else if (this.touchGestures !== 'off') {
-      this._disableNativeGesturesIfNecessary();
+    if (mode === 'mouse' || mode === 'hybrid') {
+      this._addListener('mouseenter', (event: MouseEvent) => {
+        if (mode === 'hybrid' && isSyntheticMouseEvent(event)) {
+          return;
+        }
 
-      this._passiveListeners.push([
-        'touchstart',
-        event => {
-          const touch = (event as TouchEvent).targetTouches?.[0];
-          const origin = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
-          // Note that it's important that we don't `preventDefault` here,
-          // because it can prevent click events from firing on the element.
-          this._setupPointerExitEventsIfNeeded();
-          if (this._touchstartTimeout) {
-            clearTimeout(this._touchstartTimeout);
-          }
-
-          const DEFAULT_LONGPRESS_DELAY = 500;
-          this._touchstartTimeout = setTimeout(() => {
-            this._touchstartTimeout = null;
-            this.show(undefined, origin);
-          }, this._defaultOptions?.touchLongPressShowDelay ?? DEFAULT_LONGPRESS_DELAY);
-        },
-      ]);
+        if (this._touchstartTimeout) {
+          clearTimeout(this._touchstartTimeout);
+          this._touchstartTimeout = null;
+        }
+        this._isOpenedByTouch = false;
+        this._setupPointerExitEventsIfNeeded(mode);
+        this.show(undefined, event.x !== undefined && event.y !== undefined ? event : undefined);
+      });
     }
 
-    this._addListeners(this._passiveListeners);
+    if ((mode === 'touch' || mode === 'hybrid') && this.touchGestures !== 'off') {
+      this._disableNativeGesturesIfNecessary();
+      this._addListener('touchstart', (event: TouchEvent) => {
+        const touch = event.targetTouches?.[0];
+        const origin = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+        // Note that it's important that we don't `preventDefault` here,
+        // because it can prevent click events from firing on the element.
+        this._setupPointerExitEventsIfNeeded(mode);
+        if (this._touchstartTimeout) {
+          clearTimeout(this._touchstartTimeout);
+        }
+
+        const DEFAULT_LONGPRESS_DELAY = 500;
+        this._touchstartTimeout = setTimeout(() => {
+          this._touchstartTimeout = null;
+          this.show(undefined, origin);
+          this._isOpenedByTouch = !!this._tooltipInstance;
+        }, this._defaultOptions?.touchLongPressShowDelay ?? DEFAULT_LONGPRESS_DELAY);
+      });
+    }
   }
 
-  private _setupPointerExitEventsIfNeeded() {
+  private _setupPointerExitEventsIfNeeded(mode: 'mouse' | 'touch' | 'hybrid') {
     if (this._pointerExitEventsInitialized) {
       return;
     }
     this._pointerExitEventsInitialized = true;
 
-    const exitListeners: (readonly [string, EventListenerOrEventListenerObject])[] = [];
-    if (this._platformSupportsMouseEvents()) {
-      exitListeners.push(
-        [
-          'mouseleave',
-          event => {
-            const newTarget = (event as MouseEvent).relatedTarget as Node | null;
-            if (!newTarget || !this._overlayRef?.overlayElement.contains(newTarget)) {
-              this.hide();
-            }
-          },
-        ],
-        ['wheel', event => this._wheelListener(event as WheelEvent)]
-      );
-    } else if (this.touchGestures !== 'off') {
+    if (mode === 'mouse' || mode === 'hybrid') {
+      this._addListener('mouseleave', (event: MouseEvent) => {
+        if (this._isOpenedByTouch || (mode === 'hybrid' && isSyntheticMouseEvent(event))) {
+          return;
+        }
+
+        const newTarget = event.relatedTarget as Node | null;
+        if (!newTarget || !this._overlayRef?.overlayElement.contains(newTarget)) {
+          this.hide();
+        }
+      });
+
+      this._addListener('wheel', (event: WheelEvent) => {
+        if (!this._isOpenedByTouch && this._isTooltipVisible()) {
+          const elementUnderPointer = this._document.elementFromPoint(event.clientX, event.clientY);
+          const element = this._elementRef.nativeElement;
+
+          // On non-touch devices we depend on the `mouseleave` event to close the tooltip, but it
+          // won't fire if the user scrolls away using the wheel without moving their cursor. We
+          // work around it by finding the element under the user's cursor and closing the tooltip
+          // if it's not the trigger.
+          if (elementUnderPointer !== element && !element.contains(elementUnderPointer)) {
+            this.hide();
+          }
+        }
+      });
+    }
+
+    if ((mode === 'touch' || mode === 'hybrid') && this.touchGestures !== 'off') {
       this._disableNativeGesturesIfNecessary();
       const touchendListener = () => {
         if (this._touchstartTimeout) {
           clearTimeout(this._touchstartTimeout);
+          this._touchstartTimeout = null;
         }
         this.hide(this._defaultOptions?.touchendHideDelay);
       };
 
-      exitListeners.push(['touchend', touchendListener], ['touchcancel', touchendListener]);
+      this._addListener('touchend', touchendListener);
+      this._addListener('touchcancel', touchendListener);
+    }
+  }
+
+  private _addListener<T extends Event>(name: string, listener: (event: T) => void) {
+    this._eventCleanups.push(
+      this._renderer.listen(this._elementRef.nativeElement, name, listener, passiveListenerOptions)
+    );
+  }
+
+  private _getPointerMode(): 'mouse' | 'touch' | 'hybrid' {
+    const detectHoverCapability = this._defaultOptions?.detectHoverCapability;
+
+    if (detectHoverCapability === 'hybrid') {
+      return 'hybrid';
     }
 
-    this._addListeners(exitListeners);
-    this._passiveListeners.push(...exitListeners);
-  }
+    if (typeof detectHoverCapability === 'function') {
+      const capability = detectHoverCapability();
 
-  private _addListeners(listeners: (readonly [string, EventListenerOrEventListenerObject])[]) {
-    listeners.forEach(([event, listener]) => {
-      this._elementRef.nativeElement.addEventListener(event, listener, passiveListenerOptions);
-    });
-  }
-
-  private _platformSupportsMouseEvents() {
-    return !this._platform.IOS && !this._platform.ANDROID;
-  }
-
-  /** Listener for the `wheel` event on the element. */
-  private _wheelListener(event: WheelEvent) {
-    if (this._isTooltipVisible()) {
-      const elementUnderPointer = this._injector
-        .get(DOCUMENT)
-        .elementFromPoint(event.clientX, event.clientY);
-      const element = this._elementRef.nativeElement;
-
-      // On non-touch devices we depend on the `mouseleave` event to close the tooltip, but it
-      // won't fire if the user scrolls away using the wheel without moving their cursor. We
-      // work around it by finding the element under the user's cursor and closing the tooltip
-      // if it's not the trigger.
-      if (elementUnderPointer !== element && !element.contains(elementUnderPointer)) {
-        this.hide();
+      if (typeof capability === 'boolean') {
+        return capability ? 'mouse' : 'touch';
       }
+
+      return capability;
     }
+
+    if (this._platform.IOS || this._platform.ANDROID) {
+      // If we detected iOS or Android, it's definitely supported.
+      return 'touch';
+    } else if (!this._platform.isBrowser) {
+      // If it's not a browser, it's definitely not supported.
+      return 'mouse';
+    }
+
+    return detectHoverCapability && this._mediaMatcher.matchMedia('(any-hover: none)').matches
+      ? 'touch'
+      : 'mouse';
   }
 
   /** Disables the native browser gestures, based on how the tooltip has been configured. */
@@ -900,26 +941,26 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
 
     if (gestures !== 'off') {
       const element = this._elementRef.nativeElement;
-      const style = element.style;
+      const style = element.style as unknown as Record<string, string>;
 
       // If gestures are set to `auto`, we don't disable text selection on inputs and
       // textareas, because it prevents the user from typing into them on iOS Safari.
       if (gestures === 'on' || (element.nodeName !== 'INPUT' && element.nodeName !== 'TEXTAREA')) {
-        style.userSelect =
-          (style as any).msUserSelect =
-          style.webkitUserSelect =
-          (style as any).MozUserSelect =
+        style['userSelect'] =
+          style['msUserSelect'] =
+          style['webkitUserSelect'] =
+          style['MozUserSelect'] =
             'none';
       }
 
       // If we have `auto` gestures and the element uses native HTML dragging,
       // we don't set `-webkit-user-drag` because it prevents the native behavior.
       if (gestures === 'on' || !element.draggable) {
-        (style as any).webkitUserDrag = 'none';
+        style['webkitUserDrag'] = 'none';
       }
 
-      style.touchAction = 'none';
-      (style as any).webkitTapHighlightColor = 'transparent';
+      style['touchAction'] = this._getPointerMode() === 'hybrid' ? 'pan-x pan-y' : 'none';
+      style['webkitTapHighlightColor'] = 'transparent';
     }
   }
 
@@ -959,6 +1000,18 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
       );
     }
   }
+
+  /** Determines which events should be routed to the tooltip overlay. */
+  private _overlayEventPredicate = (event: Event) => {
+    if (event.type === 'keydown') {
+      return (
+        this._isTooltipVisible() &&
+        (event as KeyboardEvent).keyCode === ESCAPE &&
+        !hasModifierKey(event as KeyboardEvent)
+      );
+    }
+    return true;
+  };
 }
 
 /**
@@ -970,7 +1023,6 @@ export class MtxTooltip implements OnDestroy, AfterViewInit {
   templateUrl: 'tooltip.html',
   styleUrl: 'tooltip.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(mouseleave)': '_handleMouseLeave($event)',
     'aria-hidden': 'true',
@@ -991,7 +1043,7 @@ export class TooltipComponent implements OnDestroy {
   tooltipContext: any;
 
   /** Classes to be added to the tooltip. */
-  tooltipClass!: string | string[] | { [key: string]: any };
+  tooltipClass!: string | string[] | { [key: string]: unknown };
 
   /** The timeout ID of any current timer set to show the tooltip */
   private _showTimeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -1192,4 +1244,12 @@ export class TooltipComponent implements OnDestroy {
       this._finalizeAnimation(isVisible);
     }
   }
+}
+
+/** Checks whether a mouse event was synthesized from a touch event. */
+function isSyntheticMouseEvent(event: MouseEvent): boolean {
+  const sourceCapabilities = (
+    event as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } | null }
+  ).sourceCapabilities;
+  return !!sourceCapabilities?.firesTouchEvents;
 }
