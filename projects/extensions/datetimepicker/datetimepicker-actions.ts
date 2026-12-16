@@ -1,7 +1,6 @@
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
   AfterViewInit,
-  ChangeDetectionStrategy,
   Component,
   Directive,
   OnDestroy,
@@ -47,7 +46,6 @@ export class MtxDatetimepickerClear<D> {
       </div>
     </ng-template>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
 })
 export class MtxDatetimepickerActions<D> implements AfterViewInit, OnDestroy {

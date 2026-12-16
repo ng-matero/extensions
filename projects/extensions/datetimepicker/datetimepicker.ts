@@ -19,7 +19,6 @@ import {
   afterNextRender,
   AfterViewInit,
   booleanAttribute,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ComponentRef,
@@ -116,7 +115,6 @@ export const MTX_DATETIMEPICKER_DEFAULT_OPTIONS =
     '[attr.mode]': 'datetimepicker.mode',
   },
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CdkTrapFocus, MtxCalendar, CdkPortalOutlet, MatButton],
 })
 export class MtxDatetimepickerContent<D> implements AfterViewInit, OnDestroy {
@@ -254,7 +252,6 @@ export class MtxDatetimepickerContent<D> implements AfterViewInit, OnDestroy {
   selector: 'mtx-datetimepicker',
   exportAs: 'mtxDatetimepicker',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   preserveWhitespaces: false,
 })

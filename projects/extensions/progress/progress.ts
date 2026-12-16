@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-  ViewEncapsulation,
-  booleanAttribute,
-} from '@angular/core';
+import { Component, Input, ViewEncapsulation, booleanAttribute } from '@angular/core';
 
 export type MtxProgressType = 'default' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -23,7 +17,6 @@ export type MtxProgressType = 'default' | 'info' | 'success' | 'warning' | 'dang
   templateUrl: './progress.html',
   styleUrl: './progress.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MtxProgress {
   /** The progress's type. Can be `default`, `info`, `success`, `warning` or `danger`. */

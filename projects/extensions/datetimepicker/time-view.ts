@@ -3,7 +3,6 @@ import { DOWN_ARROW, ENTER, SPACE, UP_ARROW } from '@angular/cdk/keycodes';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
   booleanAttribute,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   Directive,
@@ -231,7 +230,6 @@ export class MtxTimeInput implements OnDestroy {
     '(keydown)': '_handleCalendarBodyKeydown($event)',
   },
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButton, MtxClock, MtxTimeInput],
 })
 export class MtxTimeView<D> implements OnChanges, OnDestroy {

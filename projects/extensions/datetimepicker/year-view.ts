@@ -12,7 +12,6 @@ import {
 } from '@angular/cdk/keycodes';
 import {
   AfterContentInit,
-  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -40,7 +39,6 @@ import { Directionality } from '@angular/cdk/bidi';
   templateUrl: 'year-view.html',
   exportAs: 'mtxYearView',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MtxCalendarBody],
 })
 export class MtxYearView<D> implements AfterContentInit {

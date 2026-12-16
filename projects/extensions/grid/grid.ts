@@ -2,7 +2,6 @@ import { SelectionModel } from '@angular/cdk/collections';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ContentChildren,
@@ -81,7 +80,6 @@ export const MTX_GRID_DEFAULT_OPTIONS = new InjectionToken<MtxGridDefaultOptions
     '[class.mtx-grid-animations-enabled]': '!_animationsDisabled',
   },
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
     NgTemplateOutlet,

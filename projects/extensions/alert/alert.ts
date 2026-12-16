@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
@@ -24,7 +23,6 @@ export type MtxAlertType = 'default' | 'info' | 'success' | 'warning' | 'danger'
   templateUrl: './alert.html',
   styleUrl: './alert.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconButton],
 })
 export class MtxAlert {

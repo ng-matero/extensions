@@ -7,7 +7,6 @@ import {
   PercentPipe,
 } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DoCheck,
@@ -50,7 +49,6 @@ import { MtxGridColumn, MtxGridColumnButton } from './interfaces';
   templateUrl: './cell.html',
   styleUrl: './cell.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AsyncPipe,
     CurrencyPipe,

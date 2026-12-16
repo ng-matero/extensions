@@ -13,7 +13,6 @@ import {
 } from '@angular/cdk/keycodes';
 import {
   AfterContentInit,
-  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -46,7 +45,6 @@ let uniqueIdCounter = 0;
   templateUrl: 'month-view.html',
   exportAs: 'mtxMonthView',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MtxCalendarBody],
 })
 export class MtxMonthView<D> implements AfterContentInit {

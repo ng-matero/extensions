@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   Input,
@@ -23,7 +22,6 @@ export type MtxLoaderType = 'spinner' | 'progressbar';
   templateUrl: './loader.html',
   styleUrl: './loader.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatProgressSpinner, MatProgressBar],
 })
 export class MtxLoader {

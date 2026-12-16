@@ -1,7 +1,6 @@
 import { normalizePassiveListenerOptions } from '@angular/cdk/platform';
 import {
   AfterContentInit,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DOCUMENT,
@@ -55,7 +54,6 @@ export interface ClockCell {
   },
   exportAs: 'mtxClock',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MtxClock<D> implements AfterContentInit, OnDestroy, OnChanges {
   private _elementRef = inject(ElementRef);

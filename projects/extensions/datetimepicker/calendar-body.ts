@@ -1,7 +1,6 @@
 import {
   afterNextRender,
   booleanAttribute,
-  ChangeDetectionStrategy,
   Component,
   ElementRef,
   EventEmitter,
@@ -48,7 +47,6 @@ export class MtxCalendarCell {
   },
   exportAs: 'mtxCalendarBody',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MtxCalendarBody implements OnChanges {
   private _elementRef = inject<ElementRef<HTMLElement>>(ElementRef);

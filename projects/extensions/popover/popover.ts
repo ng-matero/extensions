@@ -2,7 +2,6 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Direction } from '@angular/cdk/bidi';
 import { ESCAPE, hasModifierKey } from '@angular/cdk/keycodes';
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ContentChild,
@@ -53,7 +52,6 @@ const EXIT_ANIMATION = '_mtx-popover-exit';
   selector: 'mtx-popover',
   templateUrl: './popover.html',
   styleUrl: './popover.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   exportAs: 'mtxPopover',
   imports: [CdkTrapFocus],

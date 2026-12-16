@@ -10,7 +10,6 @@ import {
 import { ComponentPortal } from '@angular/cdk/portal';
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ComponentRef,
@@ -71,7 +70,6 @@ export type ColorpickerDropdownPositionY = 'above' | 'below';
   },
   exportAs: 'mtxColorpickerContent',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ColorPicker, NgTemplateOutlet],
 })
 export class MtxColorpickerContent implements OnDestroy {
@@ -150,7 +148,6 @@ export class MtxColorpickerContent implements OnDestroy {
   selector: 'mtx-colorpicker',
   template: '',
   exportAs: 'mtxColorpicker',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
 })
 export class MtxColorpicker implements OnChanges, OnDestroy {

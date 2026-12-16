@@ -9,7 +9,6 @@ import {
 import {
   AfterContentInit,
   AfterViewChecked,
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
@@ -58,7 +57,6 @@ import { MtxYearView } from './year-view';
   },
   exportAs: 'mtxCalendar',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CdkPortalOutlet,
     CdkMonitorFocus,

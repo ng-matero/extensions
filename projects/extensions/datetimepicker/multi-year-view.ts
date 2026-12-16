@@ -12,7 +12,6 @@ import {
 } from '@angular/cdk/keycodes';
 import {
   AfterContentInit,
-  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -44,7 +43,6 @@ export const yearsPerRow = 4;
   templateUrl: 'multi-year-view.html',
   exportAs: 'mtxMultiYearView',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MtxCalendarBody],
 })
 export class MtxMultiYearView<D> implements AfterContentInit {
