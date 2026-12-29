@@ -1,3 +1,4 @@
+import { BidiModule } from '@angular/cdk/bidi';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -25,6 +26,26 @@ class TestHostComponent {
   date = new FormControl(new Date(2026, 4, 5));
   changeCount = 0;
   actions = false;
+}
+
+@Component({
+  template: `
+    <div dir="rtl">
+      <input [mtxDatetimepicker]="picker" [formControl]="date" />
+      <mtx-datetimepicker
+        #picker
+        type="datetime"
+        startView="clock"
+        timeInput
+        twelvehour
+      ></mtx-datetimepicker>
+    </div>
+  `,
+  imports: [BidiModule, MtxDatetimepickerModule, ReactiveFormsModule],
+  providers: [provideNativeDatetimeAdapter()],
+})
+class RtlTimeTestHostComponent {
+  date = new FormControl(new Date(2026, 4, 5, 9, 30));
 }
 
 describe('MtxDatetimepicker', () => {
@@ -81,4 +102,24 @@ describe('MtxDatetimepicker', () => {
       expect(host.changeCount).toBe(0);
     });
   }
+
+  it('shows the hour to the left of the minute in RTL', async () => {
+    const fixture = TestBed.createComponent(RtlTimeTestHostComponent);
+    fixture.detectChanges();
+
+    const picker: MtxDatetimepicker<Date> = fixture.debugElement.query(
+      By.directive(MtxDatetimepicker)
+    ).componentInstance;
+    picker.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const left = (selector: string, index = 0) =>
+      document.querySelectorAll(selector)[index].getBoundingClientRect().left;
+
+    expect(getComputedStyle(document.querySelector('.mtx-calendar')!).direction).toBe('rtl');
+    expect(left('.mtx-calendar-header-hours')).toBeLessThan(left('.mtx-calendar-header-minutes'));
+    expect(left('.mtx-time-input', 0)).toBeLessThan(left('.mtx-time-input', 1));
+    expect(left('.mtx-time-ampm')).toBeLessThan(left('.mtx-time-input', 0));
+  });
 });

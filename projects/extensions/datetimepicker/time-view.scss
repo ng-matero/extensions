@@ -25,6 +25,13 @@ $time-ampm-width: 40px;
   height: $time-input-height;
 }
 
+.mtx-time-input-hour-minute {
+  display: inline-flex;
+
+  // A time reads hour first in RTL languages too.
+  direction: ltr;
+}
+
 .mtx-time-input {
   box-sizing: border-box;
   width: $time-input-width;
