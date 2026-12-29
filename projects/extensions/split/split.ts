@@ -1,3 +1,4 @@
+import { Directionality } from '@angular/cdk/bidi';
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -91,6 +92,7 @@ export class MtxSplit implements AfterViewInit, OnDestroy {
   private elRef = inject(ElementRef);
   private cdRef = inject(ChangeDetectorRef);
   private renderer = inject(Renderer2);
+  private _directionality = inject(Directionality);
   protected _defaultOptions = inject<MtxSplitDefaultOptions>(MTX_SPLIT_DEFAULT_OPTIONS, {
     optional: true,
   });
@@ -193,17 +195,17 @@ export class MtxSplit implements AfterViewInit, OnDestroy {
   }
   private _disabled = false;
 
-  /** Indicates the directionality of the areas. */
+  /** Indicates the directionality of the areas. Follows the surrounding direction when not set. */
   @Input()
-  get dir() {
-    return this._dir;
+  get dir(): 'ltr' | 'rtl' {
+    return this._dir ?? this._directionality.value;
   }
   set dir(v: 'ltr' | 'rtl') {
     this._dir = v === 'rtl' ? 'rtl' : 'ltr';
 
     this.renderer.setAttribute(this.elRef.nativeElement, 'dir', this._dir);
   }
-  private _dir: 'ltr' | 'rtl' = 'ltr';
+  private _dir?: 'ltr' | 'rtl';
 
   /**
    * Milliseconds to detect a double click on a gutter. Set it around 300-500ms if
