@@ -184,6 +184,11 @@ $panel-divider: token-utils.slot(datetimepicker-calendar-header-divider-color, $
   }
 }
 
+.mtx-calendar-header-hour-minute-container {
+  // A time reads hour first in RTL languages too.
+  direction: ltr;
+}
+
 .mtx-calendar-header-hour-minute-separator {
   display: inline-block;
   width: 8px;
