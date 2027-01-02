@@ -16,7 +16,7 @@ Exported as: `mtxSplit`
 
 | Name | Description |
 | :--- | :--- |
-| `@Input()`<br>`dir: 'ltr' \| 'rtl'` | Indicates the directionality of the areas. Default is **`'ltr'`**. |
+| `@Input()`<br>`dir: 'ltr' \| 'rtl'` | Indicates the directionality of the areas. Default is the direction of the surrounding `Dir` or page. |
 | `@Input()`<br>`direction: 'horizontal' \| 'vertical'` | Select split direction. Default is **`'horizontal'`**. |
 | `@Input()`<br>`disabled: boolean` | Disable the dragging feature (remove cursor/image on gutters). Default is **`false`**. |
 | `@Input()`<br>`gutterDblClickDuration: number` | Milliseconds to detect a double click on a gutter. Set it around 300-500ms if you want to use `gutterDblClick` event. Default is **`0`**. |
